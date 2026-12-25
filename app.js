@@ -3,8 +3,9 @@ const $=id=>document.getElementById(id)
 const node=(tag,text)=>{const n=document.createElement(tag);n.textContent=text;return n}
 let timer,epoch=0
 function closeDesk(){
+ stopSync()
  epoch++
- clearTimeout(timer)
+ clearTimeout(timer);timer=null
  $('key').value=''
  $('desk').hidden=$('lock').hidden=true
  $('gate').hidden=false
@@ -20,6 +21,7 @@ function row(name,body,tag,status){
  return line
 }
 function show(data){
+ for(const k of ['queue','date','count','filters','projects','sites','menu','decisions','detail','liveRows'])$(k).replaceChildren()
  const labels=['Все','Нужно решение','Есть результат','В работе','Статус неясен']
  $('date').textContent='Сводка от '+new Date(data.date).toLocaleString('ru-RU',{dateStyle:'long',timeStyle:'short'})
  for(const [key,name] of Object.entries({new:'Новые',working:'В работе',waiting:'Вопросы',done:'Готово'})){
@@ -40,7 +42,7 @@ function show(data){
  renderSections(data,labels)
  $('gate').hidden=true
  $('desk').hidden=$('lock').hidden=false
- timer=setTimeout(closeDesk,10*60*1000)
+ if(!timer)timer=setTimeout(closeDesk,10*60*1000)
 }
 document.querySelector('form').onsubmit=async e=>{
  e.preventDefault()
@@ -55,9 +57,9 @@ document.querySelector('form').onsubmit=async e=>{
   msg='Ключ не подошёл или сводка повреждена. Проверь ключ.'
   const raw=Uint8Array.from(atob($('key').value.trim().replaceAll('-','+').replaceAll('_','/')),c=>c.charCodeAt(0))
   const key=await crypto.subtle.importKey('raw',raw,'AES-GCM',false,['decrypt'])
-  raw.fill(0)
+  const keys=await syncKeys(raw);raw.fill(0)
   const plain=await crypto.subtle.decrypt({name:'AES-GCM',iv:bytes.slice(0,12)},key,bytes.slice(12))
-  if(seq===epoch)show(JSON.parse(new TextDecoder().decode(plain)))
+  if(seq===epoch){show(JSON.parse(new TextDecoder().decode(plain)));startSync(keys)}
  }catch{if(seq===epoch){closeDesk();$('error').textContent=msg}}
  finally{$('key').value='';btn.disabled=false}
 }
@@ -104,6 +106,7 @@ function renderSections(data,labels){
   })
  }
  function open(key){
+  currentView=key;renderLive()
   $('heading').textContent=sections[key]
   for(const b of $('menu').children)b.setAttribute('aria-pressed',String(b.dataset.view===key))
   $('home').hidden=key!=='day'
@@ -114,7 +117,7 @@ function renderSections(data,labels){
    detail.append(node('p','Раскрой проект, чтобы увидеть его направления и связанные идеи.'),paper(...projects.map((p,i)=>
     panel(p[0],p[2],[...branch('p'+i),...ideaNodes(i)],i===1)),...ideaNodes(-1)))
   }
-  if(key==='ideas')detail.append(paper(...data.ideas.map(([title,note,i])=>row(title,note,projectName(i),3))))
+  if(key==='ideas'&&!session?.record)detail.append(paper(...data.ideas.map(([title,note,i])=>row(title,note,projectName(i),3))))
   if(key==='brain')detail.append(paper(...projects.map(card)))
   if(key==='history')detail.append(paper(...data.history.map(([d,i,event])=>row(projectName(i),event,fmt(d),4))))
   if(key==='resources'){
@@ -139,5 +142,188 @@ function renderSections(data,labels){
  for(const [key,title] of Object.entries(sections)){
   const b=node('button',title);b.dataset.view=key;b.onclick=()=>open(key);$('menu').append(b)
  }
- open('day')
+ open(currentView)
 }
+let session=null,currentView='day',edit=null
+const endpoint='https://carolina-board.carolina-desk-86.workers.dev/v1'
+const utf=s=>new TextEncoder().encode(s)
+function b64(arr){
+ let s=''
+ for(let i=0;i<arr.length;i+=8192)s+=String.fromCharCode(...arr.subarray(i,i+8192))
+ return btoa(s)
+}
+async function syncKeys(raw){
+ const master=await crypto.subtle.importKey('raw',raw,'HKDF',false,['deriveBits'])
+ const derive=async label=>new Uint8Array(await crypto.subtle.deriveBits({name:'HKDF',hash:'SHA-256',salt:utf('carolina-sync-v1'),info:utf(label)},master,256))
+ return {auth:b64(await derive('access')).replaceAll('+','-').replaceAll('/','_').replaceAll('=',''),key:await crypto.subtle.importKey('raw',await derive('record'),'AES-GCM',false,['encrypt','decrypt'])}
+}
+function stopSync(){
+ clearInterval(session?.timer);session=null;currentView='day'
+ $('editor').close();$('editForm').reset();edit=null
+ for(const name of ['target','parentNode','liveRows','statusValue','editError'])$(name).replaceChildren()
+ $('newItem').hidden=true
+}
+async function request(s,put){
+ const h={Authorization:'Bearer '+s.auth},opts={headers:h,cache:'no-store',credentials:'omit',redirect:'error',signal:AbortSignal.timeout(14000)}
+ if(put){
+  const iv=crypto.getRandomValues(new Uint8Array(12))
+  const cipher=await crypto.subtle.encrypt({name:'AES-GCM',iv,additionalData:utf(String(s.rev+1))},s.key,utf(JSON.stringify(put)))
+  const buf=new Uint8Array(12+cipher.byteLength);buf.set(iv);buf.set(new Uint8Array(cipher),12)
+  if(buf.length>580000)throw Error('size')
+  opts.method='PUT';h['Content-Type']='application/json'
+  opts.body=JSON.stringify({rev:s.rev,payload:b64(buf)})
+ }
+ const r=await fetch(endpoint+(put?'':'?rev='+s.rev),opts)
+ if(r.status===204)return null
+ if(!r.ok)throw Error(String(r.status))
+ const {rev,payload}=await r.json()
+ if(put)return {rev,record:put}
+ if(!rev)throw Error('empty')
+ const data=Uint8Array.from(atob(payload),c=>c.charCodeAt(0))
+ const decoded=await crypto.subtle.decrypt({name:'AES-GCM',iv:data.slice(0,12),additionalData:utf(String(rev))},s.key,data.slice(12))
+ return {rev,record:JSON.parse(new TextDecoder().decode(decoded))}
+}
+function paintRecord(s,value){
+ if(session!==s||value.rev<=s.rev)return
+ const {desk,summary,changed}=value.record
+ const view=structuredClone(summary)
+ view.date=changed
+ for(const [i,n] of Object.entries(desk.projectStatus||{}))view.projects[i][1]=n
+ view.ideas=desk.ideas.map(v=>[v.text,v.detail||'',v.i])
+ view.history=[...desk.events,...view.history]
+ view.branches.push(...(desk.branches||[]).map(v=>[v.key,v.parent,v.text]))
+ Object.assign(s,value)
+ const pos=scrollY,filter=[...$('filters').children].findIndex(x=>x.getAttribute('aria-pressed')==='true')
+ show(view)
+ if(filter>0)$('filters').children[filter]?.click()
+ scrollTo(0,pos);$('newItem').hidden=false
+}
+async function refreshLive(s){
+ if(s.busy||s!==session||document.hidden||$('editor').open)return
+ s.busy=true
+ try{
+  const v=await request(s)
+  if(session!==s)return
+  if(v&&!$('editor').open)paintRecord(s,v)
+  $('syncState').textContent='Синхронизировано · '+s.rev
+ }catch{if(session===s)$('syncState').textContent=s.record?'Нет связи · повторяю подключение':'Только просмотр · подключаю синхронизацию'}
+ finally{s.busy=false}
+}
+function startSync(keys){
+ const s=session={...keys,rev:-1}
+ $('syncState').textContent='Подключение…'
+ refreshLive(s);s.timer=setInterval(()=>refreshLive(s),5000)
+}
+document.addEventListener('visibilitychange',()=>{if(session&&!document.hidden)refreshLive(session)})
+const labelsLive=['Нужно решение','Есть результат','В работе','Статус неясен']
+const sectionKind={ideas:'ideas',brain:'notes',map:'branches',history:'events',portfolio:'projectStatus'}
+function renderLive(){
+ const root=$('liveRows');root.replaceChildren()
+ if(!session?.record)return
+ const {desk:d,summary:m,city}=session.record
+ const group=(title,list,kind)=>{
+  root.append(node('h2',title))
+  const box=node('div','');box.className='paper'
+  if(!list.length)box.append(node('p','Записей пока нет.'))
+  list.forEach((v,j)=>{
+   const i=v.i??v[1],name=m.projects[i]?.[0]||'Без проекта'
+   const status=kind==='tasks'?(v.done?'Готово':'В плане'):kind==='ideas'?['Идея','В плане','Готово'][v.state]:v.date||''
+   const item=row((v.priority?'★ ':'')+(v.text||v[2]),name,status,4)
+   const b=node('button','Изменить')
+   b.onclick=()=>editor(kind,j)
+   item.append(b);box.append(item)
+  })
+  root.append(box)
+ }
+ if(currentView==='day')group('План на день',d.tasks,'tasks')
+ if(currentView==='ideas')group('Банк идей',d.ideas,'ideas')
+ if(currentView==='brain')group('Заметки',d.notes||[],'notes')
+ if(currentView==='map'&&d.branches?.length)group('Мои ветки',d.branches,'branches')
+ if(currentView==='portfolio'){
+  const b=node('button','Изменить статус проекта');b.onclick=()=>editor('projectStatus');root.append(b)
+ }
+ if(currentView==='time'&&city){
+  const total=city.times.reduce((s,t)=>s+t.end-t.start,0)
+  root.append(node('p','Моё время за все записи — '+Math.floor(total/60000)+' мин.'+(city.running?' Идёт таймер · '+m.projects[city.running.i][0]:'')))
+ }
+}
+function fields(){
+ const {desk,summary}=session.record,k=$('kind').value,i=Number($('target').value)
+ const ps=k==='projectStatus'
+ $('textLine').hidden=ps
+ $('bodyText').required=!ps
+ $('parentLine').hidden=k!=='branches'
+ const options=ps?labelsLive:k==='tasks'?['В плане','Готово','Главная на день']:k==='ideas'?['Идея','В плане','Готово']:[]
+ $('stateLine').hidden=!options.length
+ $('statusValue').replaceChildren(...options.map((v,j)=>new Option(v,j)))
+ const v=edit?.original
+ $('statusValue').value=String(ps?(desk.projectStatus?.[i]||summary.projects[i]?.[1]||3)-1:k==='tasks'?(v?.done?1:v?.priority?2:0):v?.state||0)
+ const root=i<0?'loose':'p'+i,allowed=new Set([root])
+ const optionsParent=[new Option(summary.projects[i]?.[0]||'Без проекта',root)]
+ for(const [id,parent,title] of [...summary.branches,...(desk.branches||[]).map(b=>[b.key,b.parent,b.text])]){
+  if(allowed.has(parent)&&id!==v?.key){allowed.add(id);optionsParent.push(new Option(title,id))}
+ }
+ if(v?.parent&&!allowed.has(v.parent))optionsParent.push(new Option('Текущая ветка',v.parent))
+ $('parentNode').replaceChildren(...optionsParent)
+ $('parentNode').value=v?.parent||root
+}
+function editor(k,j=null){
+ const {desk,summary}=session.record
+ const v=j===null?null:desk[k][j]
+ edit={kind:k,index:j,original:v,rev:session.rev}
+ $('editorTitle').textContent=v?'Изменить запись':'Новая запись'
+ $('kind').value=k;$('kind').disabled=!!v
+ $('target').replaceChildren(...summary.projects.map(([name],i)=>new Option(name,i)),new Option('Без проекта',-1))
+ $('target').value=String(v?.i??(k==='projectStatus'?0:-1))
+ $('target').disabled=!!v&&k==='branches'
+ $('bodyText').value=v?.text||''
+ $('editError').textContent=''
+ fields();$('editor').showModal()
+}
+$('newItem').onclick=()=>editor(sectionKind[currentView]||'tasks')
+$('kind').onchange=fields;$('target').onchange=fields
+$('cancel').onclick=()=>$('editor').close()
+$('editForm').onsubmit=async e=>{
+ e.preventDefault()
+ const s=session,k=$('kind').value,i=Number($('target').value),t=$('bodyText').value.trim(),state=Number($('statusValue').value)
+ if(s.busy){$('editError').textContent='Подожди завершения синхронизации и повтори сохранение.';return}
+ if(k==='projectStatus'?i<0:!t){$('editError').textContent='Выбери проект или заполни текст.';return}
+ const rec=structuredClone(s.record),d=rec.desk
+ const day=new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Yekaterinburg'}).format(new Date())
+ const entry={...(edit.original||{key:crypto.randomUUID()}),i,text:t}
+ let event=t
+ if(k==='projectStatus'){
+  d.projectStatus??={};d.projectStatus[i]=state+1
+  event=rec.summary.projects[i][0]+' · '+labelsLive[state]
+ }else if(k!=='events'){
+  d[k]??=[]
+  if(k==='branches'){entry.parent=$('parentNode').value;entry.detail??='';entry.requires??=''}
+  if(k==='notes')entry.date=day
+  if(k==='tasks'){
+   entry.done=state===1;entry.priority=state===2
+   if(entry.priority)d.tasks.forEach(x=>x.priority=false)
+   if(entry.idea){const idea=d.ideas.find(x=>x.key===entry.idea);if(idea)idea.state=entry.done?2:1}
+  }
+  if(k==='ideas'){
+   entry.state=state
+   const linked=d.tasks.find(x=>x.idea===entry.key)
+   if(!state)d.tasks=d.tasks.filter(x=>x.idea!==entry.key)
+   else if(linked)Object.assign(linked,{text:t,i,done:state===2})
+   else if(state===1)d.tasks.push({key:crypto.randomUUID(),i,text:t,idea:entry.key})
+  }
+  if(edit.index===null)d[k].push(entry);else d[k][edit.index]=entry
+  event=(edit.index===null?'Добавлено · ':'Изменено · ')+t
+ }
+ d.events.unshift([day,i,event])
+ rec.changed=new Date().toISOString()
+ s.busy=true;$('saveData').disabled=true;$('editError').textContent=''
+ try{
+  const saved=await request(s,rec)
+  if(session!==s)return
+  $('editor').close();paintRecord(s,saved)
+  $('syncState').textContent='Сохранено · '+s.rev
+ }catch(err){
+  if(session===s)$('editError').textContent=err.message==='409'?'Есть более свежая версия. Скопируй текст, закрой форму и открой запись заново.':err.message==='size'?'Запись слишком большая. Сократи текст.':'Нет подтверждения записи. Проверь связь и повтори.'
+ }finally{s.busy=false;$('saveData').disabled=false}
+}
+$('editor').addEventListener('close',()=>{if(session)refreshLive(session)})

@@ -21,3 +21,10 @@ details article{background:#f8f9fd}article em{white-space:normal;max-width:40%;o
 .queue b{font-size:24px;display:block}.queue span{color:white}
 @media(max-width:620px){#menu{gap:4px}#menu button{padding:9px 10px;font-size:13px}article em{max-width:100%}.bars{padding-inline:6px;gap:1px;font-size:12px}summary{padding:15px}details p{margin-inline:15px}details details{margin-left:14px}}
 details .leaf{padding:7px 14px;margin:0 12px 9px 24px;border-left:2px solid #c9d2ec;color:#334467}
+#syncStrip,.buttons{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:16px}
+#syncState{font-size:13px;color:#245f59}#newItem{background:#354bd0;color:white;white-space:nowrap}
+dialog{width:min(450px,94%);border:none;border-radius:20px;padding:24px;color:inherit}
+dialog::backdrop{background:#121c3c80}dialog form,dialog h2{margin:0}dialog h2{margin-bottom:20px}
+dialog select,dialog textarea{display:block;width:100%;margin:5px 0 15px;border:1px solid #c2cce2;border-radius:10px;padding:10px;background:white;color:inherit;font:inherit;font-size:16px}
+#cancel{background:white;color:#243452}#editError{color:#a03920}dialog .buttons{margin-bottom:0}#liveRows .paper>p{padding:18px;margin:0}
+#liveRows article div{flex:1;min-width:0}#liveRows article button{padding:7px 12px;font-size:14px}

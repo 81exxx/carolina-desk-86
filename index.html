@@ -2,7 +2,7 @@
 <html lang="ru"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex,nofollow"><meta name="referrer" content="no-referrer">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; connect-src 'self' https://carolina-board.carolina-desk-86.workers.dev; base-uri 'none'; form-action 'none'; object-src 'none'">
 <title>Каролина · Сводка</title><link rel="stylesheet" href="style.css"><script defer src="app.js"></script>
 </head><body>
 <header><div class="wrap"><b><svg width="30" height="30" viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2.7"><path d="M5 3v26M26 3 12 16l14 13M13 3v6M13 23v6"/></svg>Каролина</b><button id="lock" hidden>Закрыть</button></div></header>
@@ -14,11 +14,22 @@
 <small>Ключ остаётся в этом браузере только на время просмотра.</small>
 </section>
 <section id="desk" hidden>
+<div id="syncStrip"><span id="syncState" role="status">Подключение…</span><button id="newItem" hidden>＋ Запись</button></div>
+<dialog id="editor"><form id="editForm">
+<h2 id="editorTitle">Новая запись</h2>
+<label>Раздел<select id="kind"><option value="tasks">План на день</option><option value="ideas">Банк идей</option><option value="branches">Ветка карты</option><option value="notes">Заметка</option><option value="events">Хронология</option><option value="projectStatus">Статус проекта</option></select></label>
+<label>Проект<select id="target"></select></label>
+<label id="parentLine">Родительская ветка<select id="parentNode"></select></label>
+<label id="textLine">Текст<textarea id="bodyText" maxlength="4000" rows="4"></textarea></label>
+<label id="stateLine">Статус<select id="statusValue"></select></label>
+<p id="editError" role="alert"></p>
+<div class="buttons"><button type="button" id="cancel">Отмена</button><button type="submit" id="saveData">Сохранить</button></div>
+</form></dialog>
 <nav id="menu" aria-label="Разделы"></nav><h1 id="heading">Мой день</h1><p id="date"></p>
-<div id="home"><h2>Поручения</h2><div id="queue"></div><h2>Ждут решения</h2><div class="paper" id="decisions"></div></div>
+<div id="liveRows"></div><div id="home"><h2>Поручения</h2><div id="queue"></div><h2>Ждут решения</h2><div class="paper" id="decisions"></div></div>
 <div id="portfolio">
 <h2>Проекты <span id="count"></span></h2><div id="filters"></div><div id="projects"></div>
 </div><div id="reports"><h2>Сайты за 7 дней</h2><div id="sites"></div></div>
 <div id="detail"></div>
-<footer>Сводка только для чтения. <a href="https://t.me/CarolinaDesk_86_bot" rel="noreferrer">Поручить Каролине в Telegram ↗</a></footer>
+<footer>Изменения синхронизируются при подключении к сети. <a href="https://t.me/CarolinaDesk_86_bot" rel="noreferrer">Поручить Каролине в Telegram ↗</a></footer>
 </section></main></body></html>
