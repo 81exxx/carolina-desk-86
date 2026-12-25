@@ -28,3 +28,46 @@ dialog::backdrop{background:#121c3c80}dialog form,dialog h2{margin:0}dialog h2{m
 dialog select,dialog textarea{display:block;width:100%;margin:5px 0 15px;border:1px solid #c2cce2;border-radius:10px;padding:10px;background:white;color:inherit;font:inherit;font-size:16px}
 #cancel{background:white;color:#243452}#editError{color:#a03920}dialog .buttons{margin-bottom:0}#liveRows .paper>p{padding:18px;margin:0}
 #liveRows article div{flex:1;min-width:0}#liveRows article button{padding:7px 12px;font-size:14px}
+article:has(.projectLink){position:relative;padding-right:44px}
+.projectLink{position:absolute;inset:0;border:0;border-radius:0;background:transparent}
+.projectLink::after,.projectBack::before{content:"";display:inline-block;width:9px;height:9px;border:solid #354bd0;border-width:2px 2px 0 0;transform:rotate(45deg)}
+.projectLink::after{position:absolute;right:20px;top:calc(50% - 5px)}
+.projectLink:hover{background:#354bd009}
+.projectLink:focus-visible,summary:focus-visible{outline:3px solid #8195ff;outline-offset:-3px}
+.projectBack{display:flex;align-items:center;gap:8px;min-height:44px;padding:8px 14px}
+.projectBack::before{transform:rotate(-135deg)}
+#projectPage{max-width:740px;margin:auto;overflow-wrap:anywhere}
+.projectHeading{display:flex;align-items:center;gap:14px;margin:12px 0}
+.projectBack{flex:none}
+#projectTitle{margin:0;outline:none;min-width:0}
+.projectIdentity,.projectActions{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+.projectIdentity{justify-content:space-between;margin-bottom:8px}
+.projectIdentity em{font-weight:750;font-style:normal;color:#3152a9}
+.projectIdentity button,#projectPage article button{font-size:14px;min-height:44px;padding:8px 12px}
+.projectWebsite{display:inline-block;min-height:44px;padding:8px 0;text-underline-offset:4px}
+.projectFacts{background:white;border:1px solid #e1e4ec;border-radius:16px;margin:12px 0}
+.projectFacts>div{display:flex;align-items:baseline;gap:16px;padding:14px 22px}
+.projectFacts>div+div,.projectFacts>div+article{border-top:1px solid #e1e4ec}
+.projectFacts strong{font-size:22px;font-variant-numeric:tabular-nums;color:#171f36;flex:none;min-width:4em;max-width:45%}
+.projectFacts span{display:block}
+#projectPage article em:empty{display:none}
+.projectActions{margin:14px 0 24px}
+.projectActions button{flex:1 1 auto;padding:10px 12px;min-height:46px}
+.projectActions button:first-child{background:#354bd0;color:white}
+#projectPage>details{background:white;border:1px solid #e1e4ec;border-radius:12px;margin:10px 0;overflow:hidden}
+#projectPage summary{font-size:16px}
+#projectPage p,#projectPage article{white-space:pre-line}
+#projectPage details p{color:#334467}
+#projectPage article>div{flex:1;min-width:0}
+#projectPage details details{margin-left:10px}
+#projectPage .bars{overflow-x:auto}
+#projectPage .bars div{min-width:18px}
+#projectPage details article button{align-self:flex-end}
+@media(max-width:620px){
+ .projectFacts>div{padding:12px 16px;gap:14px}
+ .projectFacts strong{font-size:18px}
+ #projectTitle{font-size:26px}
+ .projectFacts article em{order:0}
+ #projectPage details article button{align-self:auto}
+ #projectPage .bars{font-size:11px}
+}
