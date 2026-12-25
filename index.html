@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="ru"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex,nofollow"><meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'">
+<title>Каролина · Сводка</title><link rel="stylesheet" href="style.css"><script defer src="app.js"></script>
+</head><body>
+<header><div class="wrap"><b><svg width="30" height="30" viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2.7"><path d="M5 3v26M26 3 12 16l14 13M13 3v6M13 23v6"/></svg>Каролина</b><button id="lock" hidden>Закрыть</button></div></header>
+<main class="wrap">
+<section id="gate">
+<svg class="route" viewBox="0 0 400 94" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="2"><path d="M0 64H76Q96 64 110 46L125 27Q138 10 160 10H235Q255 10 270 27L292 52Q303 64 320 64H400M76 64H186Q204 64 216 50L237 26Q252 10 270 10H400" /><circle cx="76" cy="64" r="6"/><circle cx="186" cy="64" r="6"/><circle cx="320" cy="64" r="6"/><circle cx="160" cy="10" r="6"/></g></svg>
+<h1>Сводка проектов</h1><p>Чтобы увидеть проекты и поручения, введи ключ с рабочего компьютера.</p>
+<form><label for="key">Ключ доступа</label><input id="key" type="password" maxlength="64" required autocomplete="off" spellcheck="false"><button>Открыть сводку</button><div role="alert" id="error"></div></form>
+<small>Ключ остаётся в этом браузере только на время просмотра.</small>
+</section>
+<section id="desk" hidden><h1>Мой день</h1><p id="date"></p><h2>Поручения</h2><div id="queue"></div>
+<h2>Проекты <span id="count"></span></h2><div id="filters"></div><div id="projects"></div>
+<h2>Сайты за 7 дней</h2><div id="sites"></div>
+<footer>Сводка только для чтения. <a href="https://t.me/CarolinaDesk_86_bot" rel="noreferrer">Поручить Каролине в Telegram ↗</a></footer>
+</section></main></body></html>
