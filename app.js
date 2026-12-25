@@ -44,25 +44,61 @@ function show(data){
  $('desk').hidden=$('lock').hidden=false
  if(!timer)timer=setTimeout(closeDesk,10*60*1000)
 }
-document.querySelector('form').onsubmit=async e=>{
- e.preventDefault()
- const seq=++epoch,btn=e.target.querySelector('button')
- btn.disabled=true
+const fromUrl64=value=>Uint8Array.from(atob(value.replaceAll('-','+').replaceAll('_','/')),c=>c.charCodeAt(0))
+async function redeem(code){
+ if(!/^[A-Za-z0-9_-]{43}$/.test(code))throw Error('invalid')
+ const wrap=fromUrl64(code)
+ const hash=await crypto.subtle.digest('SHA-256',wrap)
+ const ticket=Array.from(new Uint8Array(hash),n=>n.toString(16).padStart(2,'0')).join('')
+ const key=await crypto.subtle.importKey('raw',wrap,'AES-GCM',false,['decrypt'])
+ wrap.fill(0)
+ const res=await fetch(endpoint+'/qr',{method:'POST',headers:{'Content-Type':'application/json'},
+  body:JSON.stringify({ticket}),cache:'no-store',credentials:'omit',redirect:'error',signal:AbortSignal.timeout(14000)})
+ if(res.status===410)throw Error('expired')
+ if(!res.ok)throw Error()
+ const bytes=fromUrl64((await res.json()).payload)
+ if(bytes.length!==60)throw Error('invalid')
+ return new Uint8Array(await crypto.subtle.decrypt({name:'AES-GCM',iv:bytes.slice(0,12),additionalData:utf(ticket)},key,bytes.slice(12)))
+}
+async function unlock(code=null){
+ const qr=code!==null,seq=++epoch,btn=$('gate').querySelector('button'),hint=$('entryHint'),original=hint.textContent
+ btn.disabled=$('key').disabled=true
+ if(qr)hint.textContent='Проверяю одноразовую ссылку…'
  $('error').textContent=''
- let msg='Не удалось загрузить сводку. Проверь подключение.'
+ let raw,msg=qr?'Не удалось открыть ссылку. Проверь связь и создай новый QR на компьютере.':'Проверь ключ доступа.'
  try{
-  const res=await fetch('./snapshot.bin',{cache:'no-store',credentials:'omit',redirect:'error'})
-  if(!res.ok)throw Error()
-  const bytes=new Uint8Array(await res.arrayBuffer())
-  msg='Ключ не подошёл или сводка повреждена. Проверь ключ.'
-  const raw=Uint8Array.from(atob($('key').value.trim().replaceAll('-','+').replaceAll('_','/')),c=>c.charCodeAt(0))
+  raw=qr?await redeem(code):fromUrl64($('key').value.trim())
+  if(seq!==epoch||raw.length!==32)throw Error()
   const key=await crypto.subtle.importKey('raw',raw,'AES-GCM',false,['decrypt'])
   const keys=await syncKeys(raw);raw.fill(0)
+  if(seq!==epoch)return
+  if(qr){
+   hint.textContent='Загружаю сводку…'
+   // A recently rotated key may reach the relay before the Pages snapshot.
+   try{
+    const live=await request({...keys,rev:-1})
+    if(seq!==epoch)return
+    if(live){startSync(keys,live);return}
+   }catch{if(seq!==epoch)return}
+  }
+  msg=qr?'Сводка недоступна. Проверь связь и создай новый QR.':'Не удалось загрузить сводку. Проверь подключение.'
+  const res=await fetch('./snapshot.bin?v=qr1',{cache:'no-store',credentials:'omit',redirect:'error',signal:AbortSignal.timeout(14000)})
+  if(!res.ok)throw Error()
+  const bytes=new Uint8Array(await res.arrayBuffer())
+  if(!qr)msg='Ключ не подошёл или сводка повреждена. Проверь ключ.'
   const plain=await crypto.subtle.decrypt({name:'AES-GCM',iv:bytes.slice(0,12)},key,bytes.slice(12))
   if(seq===epoch){show(JSON.parse(new TextDecoder().decode(plain)));startSync(keys)}
- }catch{if(seq===epoch){closeDesk();$('error').textContent=msg}}
- finally{$('key').value='';btn.disabled=false}
+ }catch(err){
+  if(seq!==epoch)return
+  if(err.message==='expired')msg='QR-код уже использован или срок его действия истёк. Создай новый QR на компьютере.'
+  if(err.message==='invalid')msg='Ссылка повреждена. Создай новый QR на компьютере.'
+  closeDesk();$('error').textContent=msg
+ }finally{
+  raw?.fill(0);$('key').value='';btn.disabled=$('key').disabled=false
+  hint.textContent=original
+ }
 }
+document.querySelector('form').onsubmit=e=>{e.preventDefault();unlock()}
 function panel(title,body,items=[],open=false){
  const box=node('details',''),summary=node('summary',title)
  box.open=open
@@ -209,10 +245,16 @@ async function refreshLive(s){
  }catch{if(session===s)$('syncState').textContent=s.record?'Нет связи · повторяю подключение':'Только просмотр · подключаю синхронизацию'}
  finally{s.busy=false}
 }
-function startSync(keys){
+function startSync(keys,initial){
  const s=session={...keys,rev:-1}
- $('syncState').textContent='Подключение…'
- refreshLive(s);s.timer=setInterval(()=>refreshLive(s),5000)
+ if(initial){
+  paintRecord(s,initial)
+  $('syncState').textContent='Синхронизировано · '+s.rev
+ }else{
+  $('syncState').textContent='Подключение…'
+  refreshLive(s)
+ }
+ s.timer=setInterval(()=>refreshLive(s),5000)
 }
 document.addEventListener('visibilitychange',()=>{if(session&&!document.hidden)refreshLive(session)})
 const labelsLive=['Нужно решение','Есть результат','В работе','Статус неясен']
@@ -327,3 +369,8 @@ $('editForm').onsubmit=async e=>{
  }finally{s.busy=false;$('saveData').disabled=false}
 }
 $('editor').addEventListener('close',()=>{if(session)refreshLive(session)})
+if(location.hash){
+ const fragment=location.hash
+ history.replaceState(null,'',location.pathname+location.search)
+ if(fragment.startsWith('#qr='))unlock(fragment.slice(4))
+}
