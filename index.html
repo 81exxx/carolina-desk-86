@@ -13,8 +13,12 @@
 <form><label for="key">Ключ доступа</label><input id="key" type="password" maxlength="64" required autocomplete="off" spellcheck="false"><button>Открыть сводку</button><div role="alert" id="error"></div></form>
 <small>Ключ остаётся в этом браузере только на время просмотра.</small>
 </section>
-<section id="desk" hidden><h1>Мой день</h1><p id="date"></p><h2>Поручения</h2><div id="queue"></div>
+<section id="desk" hidden>
+<nav id="menu" aria-label="Разделы"></nav><h1 id="heading">Мой день</h1><p id="date"></p>
+<div id="home"><h2>Поручения</h2><div id="queue"></div><h2>Ждут решения</h2><div class="paper" id="decisions"></div></div>
+<div id="portfolio">
 <h2>Проекты <span id="count"></span></h2><div id="filters"></div><div id="projects"></div>
-<h2>Сайты за 7 дней</h2><div id="sites"></div>
+</div><div id="reports"><h2>Сайты за 7 дней</h2><div id="sites"></div></div>
+<div id="detail"></div>
 <footer>Сводка только для чтения. <a href="https://t.me/CarolinaDesk_86_bot" rel="noreferrer">Поручить Каролине в Telegram ↗</a></footer>
 </section></main></body></html>

@@ -7,3 +7,17 @@ h1{font-size:clamp(30px,5vw,40px);line-height:1.15;margin:10px 0;letter-spacing:
 #desk{padding:42px 0}h2{font-size:21px;margin:32px 0 12px}#queue{display:grid;grid-template-columns:repeat(4,1fr);background:#1d2948;color:white;border-radius:16px;padding:22px;gap:15px}#queue b{display:block;font-size:30px}#queue span{color:#d7e1fb}
 #filters{flex-wrap:wrap;margin-bottom:14px;gap:6px}#filters button{font-size:14px;padding:10px 13px}#projects,#sites{border-radius:16px;background:white;border:1px solid #e1e4ec;overflow:hidden}article{padding:18px 22px;justify-content:space-between;overflow-wrap:anywhere}article+article{border-top:1px solid #e1e4ec}article b{display:block;font-size:16px}article em{font-size:13px;font-weight:700;font-style:normal;color:#3152a9;white-space:nowrap}em.s1{color:#a34809}em.s2{color:#16715e}em.s4{color:#606c83}footer{margin-top:32px}a{color:#354bd0;font-weight:700}
 @media(max-width:620px){header .wrap{height:64px}#desk{padding-top:24px}#queue{grid-template-columns:1fr 1fr}article{align-items:flex-start;flex-direction:column;gap:5px;padding:16px}article em{order:-1}footer a{display:block;padding:12px 0}}
+#menu{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:26px}
+#menu button{font-size:14px;padding:10px 13px}
+.paper{background:white;border:1px solid #e1e4ec;border-radius:16px;overflow:hidden}
+details+details{border-top:1px solid #e1e4ec}summary{cursor:pointer;padding:18px 22px;font-weight:750;color:#243452;overflow-wrap:anywhere}
+details[open]>summary{color:#354bd0}details p{margin:0 22px 16px}
+details details{margin:0 0 10px 26px;border-left:2px solid #c9d2ec}details details summary{padding:10px 16px}
+details article{background:#f8f9fd}article em{white-space:normal;max-width:40%;overflow-wrap:normal}
+.bars{display:flex;gap:4px;padding:0 16px 18px;justify-content:space-between}
+.bars div{display:grid;justify-items:center;gap:4px}.bars meter{writing-mode:vertical-lr;direction:rtl;height:74px;width:13px}
+.bars meter::-webkit-meter-optimum-value{background:#354bd0}
+.queue{background:#1d2948;color:white;border-radius:16px;display:grid;grid-template-columns:repeat(2,1fr);gap:14px;padding:20px}
+.queue b{font-size:24px;display:block}.queue span{color:white}
+@media(max-width:620px){#menu{gap:4px}#menu button{padding:9px 10px;font-size:13px}article em{max-width:100%}.bars{padding-inline:6px;gap:1px;font-size:12px}summary{padding:15px}details p{margin-inline:15px}details details{margin-left:14px}}
+details .leaf{padding:7px 14px;margin:0 12px 9px 24px;border-left:2px solid #c9d2ec;color:#334467}
